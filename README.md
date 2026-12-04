@@ -1,0 +1,22 @@
+# NoSignalBeep
+
+A lightweight Android utility app that monitors your cellular signal in the background and plays an audible alarm beep whenever your phone loses signal.
+
+## Features
+- **Background Foreground Service**: Keeps monitoring cellular `ServiceState` and signal bars even when the screen is off.
+- **Instant Alarm Beep**: Uses Android `ToneGenerator` on `STREAM_ALARM` so you hear the beep when signal drops (`OUT_OF_SERVICE`, `EMERGENCY_ONLY`, `POWER_OFF`, or `0` bars).
+- **Configurable Repeat Interval**: Beep once on drop, or repeat every 5s, 10s, or 30s until signal returns.
+- **Test Beep Button**: Test the alert sound immediately from the main screen.
+- **CI APK Build**: Includes a GitHub Actions workflow (`.github/workflows/build-apk.yml`) that runs unit tests and builds `app-debug.apk` automatically on push.
+
+## Project Structure
+- `app/src/main/java/com/utility/nosignalbeep/MainActivity.kt` — UI, runtime permissions (`READ_PHONE_STATE`, `POST_NOTIFICATIONS`), and service controls.
+- `app/src/main/java/com/utility/nosignalbeep/SignalMonitorService.kt` — Foreground service listening to `TelephonyCallback` (API 31+) / `PhoneStateListener` (API 26–30).
+- `app/src/main/java/com/utility/nosignalbeep/SignalStateEvaluator.kt` — Signal-loss evaluation and status formatting.
+- `app/src/main/java/com/utility/nosignalbeep/BeepPlayer.kt` — `ToneGenerator` wrapper for playing the beep.
+
+## Building Locally
+Open `no-signal-beep` in Android Studio or run with Gradle 8.9 + JDK 17:
+```bash
+gradle testDebugUnitTest assembleDebug
+```

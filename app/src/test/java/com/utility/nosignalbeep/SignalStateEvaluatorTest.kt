@@ -1,0 +1,44 @@
+package com.utility.nosignalbeep
+
+import android.telephony.ServiceState
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SignalStateEvaluatorTest {
+
+    @Test
+    fun inServiceWithPositiveBarsIsConnected() {
+        assertFalse(SignalStateEvaluator.isNoSignal(ServiceState.STATE_IN_SERVICE, 2))
+    }
+
+    @Test
+    fun inServiceWithUnknownLevelIsNotNoSignal() {
+        assertFalse(
+            SignalStateEvaluator.isNoSignal(
+                ServiceState.STATE_IN_SERVICE,
+                SignalSnapshot.UNKNOWN_LEVEL
+            )
+        )
+    }
+
+    @Test
+    fun inServiceWithZeroBarsIsNoSignal() {
+        assertTrue(SignalStateEvaluator.isNoSignal(ServiceState.STATE_IN_SERVICE, 0))
+    }
+
+    @Test
+    fun outOfServiceIsNoSignal() {
+        assertTrue(SignalStateEvaluator.isNoSignal(ServiceState.STATE_OUT_OF_SERVICE, 3))
+    }
+
+    @Test
+    fun emergencyOnlyIsNoSignal() {
+        assertTrue(SignalStateEvaluator.isNoSignal(ServiceState.STATE_EMERGENCY_ONLY, 1))
+    }
+
+    @Test
+    fun powerOffIsNoSignal() {
+        assertTrue(SignalStateEvaluator.isNoSignal(ServiceState.STATE_POWER_OFF, -1))
+    }
+}
