@@ -59,8 +59,8 @@ class MainActivity : AppCompatActivity() {
             selectedIntervalMs = when (checkedId) {
                 R.id.radioOnce -> 0L
                 R.id.radio5s -> 5000L
-                R.id.radio10s -> 10000L
                 R.id.radio30s -> 30000L
+                R.id.radio10m -> SignalMonitorService.DEFAULT_REPEAT_INTERVAL_MS
                 else -> SignalMonitorService.DEFAULT_REPEAT_INTERVAL_MS
             }
             if (SignalMonitorState.current.isMonitoring) {
@@ -141,6 +141,12 @@ class MainActivity : AppCompatActivity() {
             binding.tvStatusTitle.setTextColor(Color.parseColor("#37474F"))
             binding.tvStatus.setTextColor(Color.parseColor("#546E7A"))
             binding.btnToggleMonitor.text = "Start Monitoring"
+        } else if (snapshot.isAirplaneMode) {
+            binding.cardStatus.setCardBackgroundColor(Color.parseColor("#FFF8E1"))
+            binding.tvStatusTitle.text = "AIRPLANE MODE — PAUSED"
+            binding.tvStatusTitle.setTextColor(Color.parseColor("#E65100"))
+            binding.tvStatus.setTextColor(Color.parseColor("#EF6C00"))
+            binding.btnToggleMonitor.text = "Stop Monitoring"
         } else if (snapshot.isNoSignal) {
             binding.cardStatus.setCardBackgroundColor(Color.parseColor("#FFEBEE"))
             binding.tvStatusTitle.text = "NO SIGNAL — BEEPING"

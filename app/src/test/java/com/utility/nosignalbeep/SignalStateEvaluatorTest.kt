@@ -41,4 +41,22 @@ class SignalStateEvaluatorTest {
     fun powerOffIsNoSignal() {
         assertTrue(SignalStateEvaluator.isNoSignal(ServiceState.STATE_POWER_OFF, -1))
     }
+
+    @Test
+    fun airplaneModeSuppressesNoSignalBeep() {
+        assertFalse(
+            SignalStateEvaluator.isNoSignal(
+                serviceState = ServiceState.STATE_POWER_OFF,
+                signalLevel = 0,
+                isAirplaneMode = true
+            )
+        )
+        assertFalse(
+            SignalStateEvaluator.isNoSignal(
+                serviceState = ServiceState.STATE_OUT_OF_SERVICE,
+                signalLevel = 0,
+                isAirplaneMode = true
+            )
+        )
+    }
 }

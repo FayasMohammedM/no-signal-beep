@@ -1,19 +1,24 @@
 package com.utility.nosignalbeep
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import android.telephony.PhoneStateListener
 import android.telephony.ServiceState
 import android.telephony.SignalStrength
@@ -53,32 +58,37 @@ object SignalMonitorState {
 class SignalMonitorService : Service() {
 
     private lateinit var telephonyManager: TelephonyManager
+    private lateinit var alarmManager: AlarmManager
     private val beepPlayer = BeepPlayer()
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var currentServiceState: Int = ServiceState.STATE_IN_SERVICE
     private var currentSignalLevel: Int = SignalSnapshot.UNKNOWN_LEVEL
     private var wasNoSignal: Boolean = false
+    private var isMonitoringActive: Boolean = false
     private var repeatIntervalMs: Long = DEFAULT_REPEAT_INTERVAL_MS
 
     private var telephonyCallback: Any? = null
     @Suppress("DEPRECATION")
     private var legacyPhoneStateListener: PhoneStateListener? = null
+    private var airplaneModeReceiverRegistered: Boolean = false
 
-    private val repeatBeepRunnable = object : Runnable {
-        override fun run() {
-            if (SignalStateEvaluator.isNoSignal(currentServiceState, currentSignalLevel)) {
-                beepPlayer.playBeep()
-                if (repeatIntervalMs > 0L) {
-                    mainHandler.postDelayed(this, repeatIntervalMs)
-                }
+    private val airplaneModeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_AIRPLANE_MODE_CHANGED && isMonitoringActive) {
+                handleSignalUpdate(currentServiceState, currentSignalLevel)
             }
         }
+    }
+
+    private val repeatBeepRunnable = Runnable {
+        triggerRetryBeep()
     }
 
     override fun onCreate() {
         super.onCreate()
         telephonyManager = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+        alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         createNotificationChannel()
     }
 
@@ -94,6 +104,12 @@ class SignalMonitorService : Service() {
                 rescheduleBeepIfNeeded()
                 return START_STICKY
             }
+            ACTION_RETRY_BEEP -> {
+                if (isMonitoringActive) {
+                    triggerRetryBeep()
+                }
+                return START_STICKY
+            }
             else -> {
                 repeatIntervalMs = intent?.getLongExtra(EXTRA_REPEAT_INTERVAL_MS, DEFAULT_REPEAT_INTERVAL_MS)
                     ?: DEFAULT_REPEAT_INTERVAL_MS
@@ -102,6 +118,18 @@ class SignalMonitorService : Service() {
                 return START_STICKY
             }
         }
+    }
+
+    private fun triggerRetryBeep() {
+        val airplaneMode = isAirplaneModeOn()
+        if (SignalStateEvaluator.isNoSignal(currentServiceState, currentSignalLevel, airplaneMode)) {
+            beepPlayer.playBeep()
+            rescheduleBeepIfNeeded()
+        }
+    }
+
+    private fun isAirplaneModeOn(): Boolean {
+        return Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != 0
     }
 
     private fun startForegroundWithNotification(contentText: String) {
@@ -134,6 +162,8 @@ class SignalMonitorService : Service() {
             return
         }
 
+        isMonitoringActive = true
+        registerAirplaneModeReceiver()
         unregisterCallbacks()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -182,7 +212,7 @@ class SignalMonitorService : Service() {
                 }
                 handleSignalUpdate(initialState, initialLevel)
             } catch (_: SecurityException) {
-                // Wait for TelephonyCallback / PhoneStateListener updates
+                handleSignalUpdate(currentServiceState, currentSignalLevel)
             }
         }
     }
@@ -191,14 +221,16 @@ class SignalMonitorService : Service() {
         currentServiceState = serviceState
         currentSignalLevel = signalLevel
 
-        val isNoSignal = SignalStateEvaluator.isNoSignal(serviceState, signalLevel)
-        val label = SignalStateEvaluator.formatStatusLabel(serviceState, signalLevel)
+        val airplaneMode = isAirplaneModeOn()
+        val isNoSignal = SignalStateEvaluator.isNoSignal(serviceState, signalLevel, airplaneMode)
+        val label = SignalStateEvaluator.formatStatusLabel(serviceState, signalLevel, airplaneMode)
 
         SignalMonitorState.update(
             SignalSnapshot(
                 isMonitoring = true,
                 serviceState = serviceState,
                 signalLevel = signalLevel,
+                isAirplaneMode = airplaneMode,
                 isNoSignal = isNoSignal,
                 statusLabel = label
             )
@@ -212,14 +244,61 @@ class SignalMonitorService : Service() {
             rescheduleBeepIfNeeded()
         } else if (!isNoSignal && wasNoSignal) {
             wasNoSignal = false
-            mainHandler.removeCallbacks(repeatBeepRunnable)
+            cancelScheduledBeeps()
         }
     }
 
     private fun rescheduleBeepIfNeeded() {
-        mainHandler.removeCallbacks(repeatBeepRunnable)
-        if (wasNoSignal && repeatIntervalMs > 0L) {
+        cancelScheduledBeeps()
+        if (!wasNoSignal || repeatIntervalMs <= 0L || isAirplaneModeOn()) {
+            return
+        }
+        if (repeatIntervalMs >= ALARM_THRESHOLD_MS) {
+            val triggerAt = SystemClock.elapsedRealtime() + repeatIntervalMs
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                triggerAt,
+                retryPendingIntent()
+            )
+        } else {
             mainHandler.postDelayed(repeatBeepRunnable, repeatIntervalMs)
+        }
+    }
+
+    private fun cancelScheduledBeeps() {
+        mainHandler.removeCallbacks(repeatBeepRunnable)
+        alarmManager.cancel(retryPendingIntent())
+    }
+
+    private fun retryPendingIntent(): PendingIntent {
+        val intent = Intent(this, SignalMonitorService::class.java).apply {
+            action = ACTION_RETRY_BEEP
+        }
+        return PendingIntent.getService(
+            this,
+            RETRY_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun registerAirplaneModeReceiver() {
+        if (!airplaneModeReceiverRegistered) {
+            val filter = IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED)
+            ContextCompat.registerReceiver(
+                this,
+                airplaneModeReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            airplaneModeReceiverRegistered = true
+        }
+    }
+
+    private fun unregisterAirplaneModeReceiver() {
+        if (airplaneModeReceiverRegistered) {
+            unregisterReceiver(airplaneModeReceiver)
+            airplaneModeReceiverRegistered = false
         }
     }
 
@@ -242,7 +321,9 @@ class SignalMonitorService : Service() {
     }
 
     private fun stopMonitoring() {
-        mainHandler.removeCallbacks(repeatBeepRunnable)
+        isMonitoringActive = false
+        cancelScheduledBeeps()
+        unregisterAirplaneModeReceiver()
         unregisterCallbacks()
         wasNoSignal = false
         SignalMonitorState.update(SignalSnapshot(isMonitoring = false, statusLabel = "Stopped"))
@@ -302,9 +383,12 @@ class SignalMonitorService : Service() {
         const val ACTION_START = "com.utility.nosignalbeep.ACTION_START"
         const val ACTION_STOP = "com.utility.nosignalbeep.ACTION_STOP"
         const val ACTION_UPDATE_INTERVAL = "com.utility.nosignalbeep.ACTION_UPDATE_INTERVAL"
+        const val ACTION_RETRY_BEEP = "com.utility.nosignalbeep.ACTION_RETRY_BEEP"
         const val EXTRA_REPEAT_INTERVAL_MS = "extra_repeat_interval_ms"
-        const val DEFAULT_REPEAT_INTERVAL_MS = 5000L
+        const val DEFAULT_REPEAT_INTERVAL_MS = 10L * 60L * 1000L
 
+        private const val ALARM_THRESHOLD_MS = 60_000L
+        private const val RETRY_REQUEST_CODE = 2002
         private const val CHANNEL_ID = "signal_monitor_channel"
         private const val NOTIFICATION_ID = 1001
     }

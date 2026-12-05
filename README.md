@@ -5,7 +5,8 @@ A lightweight Android utility app that monitors your cellular signal in the back
 ## Features
 - **Background Foreground Service**: Keeps monitoring cellular `ServiceState` and signal bars even when the screen is off.
 - **Instant Alarm Beep**: Uses Android `ToneGenerator` on `STREAM_ALARM` so you hear the beep when signal drops (`OUT_OF_SERVICE`, `EMERGENCY_ONLY`, `POWER_OFF`, or `0` bars).
-- **Configurable Repeat Interval**: Beep once on drop, or repeat every 5s, 10s, or 30s until signal returns.
+- **Airplane Mode Aware**: Automatically pauses monitoring and suppresses beeps whenever Airplane Mode is turned on.
+- **Configurable Retry Interval**: Retries every 10 minutes by default (or once on drop, 30s, or 5s) until signal returns.
 - **Test Beep Button**: Test the alert sound immediately from the main screen.
 - **CI APK Build**: Includes a GitHub Actions workflow (`.github/workflows/build-apk.yml`) that runs unit tests and builds `app-debug.apk` automatically on push.
 

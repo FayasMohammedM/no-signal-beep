@@ -6,6 +6,7 @@ data class SignalSnapshot(
     val isMonitoring: Boolean = false,
     val serviceState: Int = ServiceState.STATE_IN_SERVICE,
     val signalLevel: Int = UNKNOWN_LEVEL,
+    val isAirplaneMode: Boolean = false,
     val isNoSignal: Boolean = false,
     val statusLabel: String = "Idle"
 ) {
@@ -15,14 +16,28 @@ data class SignalSnapshot(
 }
 
 object SignalStateEvaluator {
-    fun isNoSignal(serviceState: Int, signalLevel: Int): Boolean {
+    fun isNoSignal(
+        serviceState: Int,
+        signalLevel: Int,
+        isAirplaneMode: Boolean = false
+    ): Boolean {
+        if (isAirplaneMode) {
+            return false
+        }
         if (serviceState != ServiceState.STATE_IN_SERVICE) {
             return true
         }
         return signalLevel == 0
     }
 
-    fun formatStatusLabel(serviceState: Int, signalLevel: Int): String {
+    fun formatStatusLabel(
+        serviceState: Int,
+        signalLevel: Int,
+        isAirplaneMode: Boolean = false
+    ): String {
+        if (isAirplaneMode) {
+            return "Airplane Mode On (Paused)"
+        }
         return when (serviceState) {
             ServiceState.STATE_OUT_OF_SERVICE -> "Out of Service (No Signal)"
             ServiceState.STATE_EMERGENCY_ONLY -> "Emergency Calls Only (No Signal)"
