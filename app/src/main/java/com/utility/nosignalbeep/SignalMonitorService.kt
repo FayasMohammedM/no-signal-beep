@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -59,6 +60,8 @@ class SignalMonitorService : Service() {
 
     private lateinit var telephonyManager: TelephonyManager
     private lateinit var alarmManager: AlarmManager
+    private lateinit var audioManager: AudioManager
+    private lateinit var notificationManager: NotificationManager
     private val beepPlayer = BeepPlayer()
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -71,11 +74,17 @@ class SignalMonitorService : Service() {
     private var telephonyCallback: Any? = null
     @Suppress("DEPRECATION")
     private var legacyPhoneStateListener: PhoneStateListener? = null
-    private var airplaneModeReceiverRegistered: Boolean = false
+    private var systemStateReceiverRegistered: Boolean = false
 
-    private val airplaneModeReceiver = object : BroadcastReceiver() {
+    private val systemStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_AIRPLANE_MODE_CHANGED && isMonitoringActive) {
+            val action = intent?.action ?: return
+            if (isMonitoringActive && (
+                    action == Intent.ACTION_AIRPLANE_MODE_CHANGED ||
+                        action == AudioManager.RINGER_MODE_CHANGED_ACTION ||
+                        action == NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED
+                    )
+            ) {
                 handleSignalUpdate(currentServiceState, currentSignalLevel)
             }
         }
@@ -89,6 +98,8 @@ class SignalMonitorService : Service() {
         super.onCreate()
         telephonyManager = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
         alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         createNotificationChannel()
     }
 
@@ -122,7 +133,8 @@ class SignalMonitorService : Service() {
 
     private fun triggerRetryBeep() {
         val airplaneMode = isAirplaneModeOn()
-        if (SignalStateEvaluator.isNoSignal(currentServiceState, currentSignalLevel, airplaneMode)) {
+        val silentOrDnd = isSilentOrDndOn()
+        if (SignalStateEvaluator.isNoSignal(currentServiceState, currentSignalLevel, airplaneMode, silentOrDnd)) {
             beepPlayer.playBeep()
             rescheduleBeepIfNeeded()
         }
@@ -130,6 +142,12 @@ class SignalMonitorService : Service() {
 
     private fun isAirplaneModeOn(): Boolean {
         return Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != 0
+    }
+
+    private fun isSilentOrDndOn(): Boolean {
+        val isSilentOrVibrate = audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL
+        val isDndActive = notificationManager.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
+        return isSilentOrVibrate || isDndActive
     }
 
     private fun startForegroundWithNotification(contentText: String) {
@@ -163,7 +181,7 @@ class SignalMonitorService : Service() {
         }
 
         isMonitoringActive = true
-        registerAirplaneModeReceiver()
+        registerSystemStateReceiver()
         unregisterCallbacks()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -222,8 +240,19 @@ class SignalMonitorService : Service() {
         currentSignalLevel = signalLevel
 
         val airplaneMode = isAirplaneModeOn()
-        val isNoSignal = SignalStateEvaluator.isNoSignal(serviceState, signalLevel, airplaneMode)
-        val label = SignalStateEvaluator.formatStatusLabel(serviceState, signalLevel, airplaneMode)
+        val silentOrDnd = isSilentOrDndOn()
+        val isNoSignal = SignalStateEvaluator.isNoSignal(
+            serviceState,
+            signalLevel,
+            airplaneMode,
+            silentOrDnd
+        )
+        val label = SignalStateEvaluator.formatStatusLabel(
+            serviceState,
+            signalLevel,
+            airplaneMode,
+            silentOrDnd
+        )
 
         SignalMonitorState.update(
             SignalSnapshot(
@@ -231,6 +260,7 @@ class SignalMonitorService : Service() {
                 serviceState = serviceState,
                 signalLevel = signalLevel,
                 isAirplaneMode = airplaneMode,
+                isSilentOrDnd = silentOrDnd,
                 isNoSignal = isNoSignal,
                 statusLabel = label
             )
@@ -250,7 +280,7 @@ class SignalMonitorService : Service() {
 
     private fun rescheduleBeepIfNeeded() {
         cancelScheduledBeeps()
-        if (!wasNoSignal || repeatIntervalMs <= 0L || isAirplaneModeOn()) {
+        if (!wasNoSignal || repeatIntervalMs <= 0L || isAirplaneModeOn() || isSilentOrDndOn()) {
             return
         }
         if (repeatIntervalMs >= ALARM_THRESHOLD_MS) {
@@ -282,23 +312,27 @@ class SignalMonitorService : Service() {
         )
     }
 
-    private fun registerAirplaneModeReceiver() {
-        if (!airplaneModeReceiverRegistered) {
-            val filter = IntentFilter(Intent.ACTION_AIRPLANE_MODE_CHANGED)
+    private fun registerSystemStateReceiver() {
+        if (!systemStateReceiverRegistered) {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED)
+                addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+                addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+            }
             ContextCompat.registerReceiver(
                 this,
-                airplaneModeReceiver,
+                systemStateReceiver,
                 filter,
                 ContextCompat.RECEIVER_NOT_EXPORTED
             )
-            airplaneModeReceiverRegistered = true
+            systemStateReceiverRegistered = true
         }
     }
 
-    private fun unregisterAirplaneModeReceiver() {
-        if (airplaneModeReceiverRegistered) {
-            unregisterReceiver(airplaneModeReceiver)
-            airplaneModeReceiverRegistered = false
+    private fun unregisterSystemStateReceiver() {
+        if (systemStateReceiverRegistered) {
+            unregisterReceiver(systemStateReceiver)
+            systemStateReceiverRegistered = false
         }
     }
 
@@ -323,7 +357,7 @@ class SignalMonitorService : Service() {
     private fun stopMonitoring() {
         isMonitoringActive = false
         cancelScheduledBeeps()
-        unregisterAirplaneModeReceiver()
+        unregisterSystemStateReceiver()
         unregisterCallbacks()
         wasNoSignal = false
         SignalMonitorState.update(SignalSnapshot(isMonitoring = false, statusLabel = "Stopped"))

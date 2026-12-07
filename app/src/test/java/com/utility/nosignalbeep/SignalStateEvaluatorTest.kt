@@ -59,4 +59,24 @@ class SignalStateEvaluatorTest {
             )
         )
     }
+
+    @Test
+    fun silentOrDndSuppressesNoSignalBeep() {
+        assertFalse(
+            SignalStateEvaluator.isNoSignal(
+                serviceState = ServiceState.STATE_OUT_OF_SERVICE,
+                signalLevel = 0,
+                isAirplaneMode = false,
+                isSilentOrDnd = true
+            )
+        )
+        assertFalse(
+            SignalStateEvaluator.isNoSignal(
+                serviceState = ServiceState.STATE_IN_SERVICE,
+                signalLevel = 0,
+                isAirplaneMode = false,
+                isSilentOrDnd = true
+            )
+        )
+    }
 }

@@ -147,6 +147,12 @@ class MainActivity : AppCompatActivity() {
             binding.tvStatusTitle.setTextColor(Color.parseColor("#E65100"))
             binding.tvStatus.setTextColor(Color.parseColor("#EF6C00"))
             binding.btnToggleMonitor.text = "Stop Monitoring"
+        } else if (snapshot.isSilentOrDnd) {
+            binding.cardStatus.setCardBackgroundColor(Color.parseColor("#FFF8E1"))
+            binding.tvStatusTitle.text = "SILENT / DND — PAUSED"
+            binding.tvStatusTitle.setTextColor(Color.parseColor("#E65100"))
+            binding.tvStatus.setTextColor(Color.parseColor("#EF6C00"))
+            binding.btnToggleMonitor.text = "Stop Monitoring"
         } else if (snapshot.isNoSignal) {
             binding.cardStatus.setCardBackgroundColor(Color.parseColor("#FFEBEE"))
             binding.tvStatusTitle.text = "NO SIGNAL — BEEPING"
