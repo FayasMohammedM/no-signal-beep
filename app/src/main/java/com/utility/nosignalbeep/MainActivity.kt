@@ -101,13 +101,14 @@ class MainActivity : AppCompatActivity() {
             testBeepPlayer.playBeep()
         }
 
-        binding.radioGroupInterval.setOnCheckedChangeListener { _, checkedId ->
-            if (isInitializingUi) return@setOnCheckedChangeListener
+        binding.chipGroupInterval.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isInitializingUi) return@setOnCheckedStateChangeListener
+            val checkedId = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
             selectedIntervalMs = when (checkedId) {
-                R.id.radioOnce -> 0L
-                R.id.radio5s -> 5000L
-                R.id.radio30s -> 30000L
-                R.id.radio10m -> SignalMonitorService.DEFAULT_REPEAT_INTERVAL_MS
+                R.id.chipOnce -> 0L
+                R.id.chip5s -> 5000L
+                R.id.chip30s -> 30000L
+                R.id.chip10m -> SignalMonitorService.DEFAULT_REPEAT_INTERVAL_MS
                 else -> SignalMonitorService.DEFAULT_REPEAT_INTERVAL_MS
             }
             getSharedPreferences(SignalMonitorService.PREFS_NAME, Context.MODE_PRIVATE)
@@ -133,13 +134,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        binding.radioGroupTimeInterval.setOnCheckedChangeListener { _, checkedId ->
-            if (isInitializingUi) return@setOnCheckedChangeListener
+        binding.chipGroupTimeInterval.setOnCheckedStateChangeListener { _, checkedIds ->
+            if (isInitializingUi) return@setOnCheckedStateChangeListener
+            val checkedId = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
             selectedTimeIntervalMinutes = when (checkedId) {
-                R.id.radioTime5m -> 5
-                R.id.radioTime15m -> 15
-                R.id.radioTime30m -> 30
-                R.id.radioTime60m -> 60
+                R.id.chipTime5m -> 5
+                R.id.chipTime15m -> 15
+                R.id.chipTime30m -> 30
+                R.id.chipTime60m -> 60
                 else -> SignalMonitorService.DEFAULT_TIME_INTERVAL_MINUTES
             }
             getSharedPreferences(SignalMonitorService.PREFS_NAME, Context.MODE_PRIVATE)
@@ -190,20 +192,20 @@ class MainActivity : AppCompatActivity() {
         val timeEnabled = prefs.getBoolean(SignalMonitorService.PREF_TIME_ENABLED, false)
 
         val intervalButtonId = when (selectedIntervalMs) {
-            0L -> R.id.radioOnce
-            5000L -> R.id.radio5s
-            30000L -> R.id.radio30s
-            else -> R.id.radio10m
+            0L -> R.id.chipOnce
+            5000L -> R.id.chip5s
+            30000L -> R.id.chip30s
+            else -> R.id.chip10m
         }
-        binding.radioGroupInterval.check(intervalButtonId)
+        binding.chipGroupInterval.check(intervalButtonId)
 
         val timeButtonId = when (selectedTimeIntervalMinutes) {
-            5 -> R.id.radioTime5m
-            15 -> R.id.radioTime15m
-            60 -> R.id.radioTime60m
-            else -> R.id.radioTime30m
+            5 -> R.id.chipTime5m
+            15 -> R.id.chipTime15m
+            60 -> R.id.chipTime60m
+            else -> R.id.chipTime30m
         }
-        binding.radioGroupTimeInterval.check(timeButtonId)
+        binding.chipGroupTimeInterval.check(timeButtonId)
         binding.switchTellTime.isChecked = timeEnabled
     }
 
@@ -357,12 +359,10 @@ class MainActivity : AppCompatActivity() {
             val endTime = Instant.ofEpochMilli(snapshot.timerEndEpochMs)
                 .atZone(ZoneId.systemDefault())
                 .format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
-            binding.tvTimerStatus.text = "Active Timer: ${snapshot.activeTimerMinutes} min (at $endTime)"
-            binding.tvTimerStatus.visibility = View.VISIBLE
-            binding.btnCancelTimer.visibility = View.VISIBLE
+            binding.tvTimerStatus.text = "Timer: ${snapshot.activeTimerMinutes} min (at $endTime)"
+            binding.layoutTimerRow.visibility = View.VISIBLE
         } else {
-            binding.tvTimerStatus.visibility = View.GONE
-            binding.btnCancelTimer.visibility = View.GONE
+            binding.layoutTimerRow.visibility = View.GONE
         }
 
         if (!snapshot.isMonitoring) {
