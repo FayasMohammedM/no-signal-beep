@@ -1,6 +1,7 @@
 package com.utility.nosignalbeep
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -16,19 +17,22 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val testBeepPlayer = BeepPlayer()
+    private lateinit var testTimeSpeaker: TimeSpeaker
     private var selectedIntervalMs: Long = SignalMonitorService.DEFAULT_REPEAT_INTERVAL_MS
+    private var selectedTimeIntervalMinutes: Int = SignalMonitorService.DEFAULT_TIME_INTERVAL_MINUTES
+    private var isInitializingUi: Boolean = true
 
     private val stateListener: (SignalSnapshot) -> Unit = { snapshot ->
         renderState(snapshot)
     }
 
-    private val permissionLauncher = registerForActivityResult(
+    private val signalPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         val phoneGranted = results[Manifest.permission.READ_PHONE_STATE] == true ||
             hasPhonePermission()
         if (phoneGranted) {
-            startMonitorService()
+            setSignalEnabledAndSync(true)
         } else {
             Toast.makeText(
                 this,
@@ -38,16 +42,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        setTimeEnabledAndSync(true)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        testTimeSpeaker = TimeSpeaker(this)
+
+        loadSavedUiState()
 
         binding.btnToggleMonitor.setOnClickListener {
             if (SignalMonitorState.current.isMonitoring) {
-                stopMonitorService()
+                setSignalEnabledAndSync(false)
             } else {
-                ensurePermissionsAndStart()
+                ensureSignalPermissionsAndStart()
             }
         }
 
@@ -56,6 +69,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.radioGroupInterval.setOnCheckedChangeListener { _, checkedId ->
+            if (isInitializingUi) return@setOnCheckedChangeListener
             selectedIntervalMs = when (checkedId) {
                 R.id.radioOnce -> 0L
                 R.id.radio5s -> 5000L
@@ -63,6 +77,11 @@ class MainActivity : AppCompatActivity() {
                 R.id.radio10m -> SignalMonitorService.DEFAULT_REPEAT_INTERVAL_MS
                 else -> SignalMonitorService.DEFAULT_REPEAT_INTERVAL_MS
             }
+            getSharedPreferences(SignalMonitorService.PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putLong(SignalMonitorService.PREF_REPEAT_INTERVAL_MS, selectedIntervalMs)
+                .apply()
+
             if (SignalMonitorState.current.isMonitoring) {
                 val updateIntent = Intent(this, SignalMonitorService::class.java).apply {
                     action = SignalMonitorService.ACTION_UPDATE_INTERVAL
@@ -71,6 +90,70 @@ class MainActivity : AppCompatActivity() {
                 startService(updateIntent)
             }
         }
+
+        binding.switchTellTime.setOnCheckedChangeListener { _, isChecked ->
+            if (isInitializingUi) return@setOnCheckedChangeListener
+            if (isChecked) {
+                ensureNotificationAndEnableTime()
+            } else {
+                setTimeEnabledAndSync(false)
+            }
+        }
+
+        binding.radioGroupTimeInterval.setOnCheckedChangeListener { _, checkedId ->
+            if (isInitializingUi) return@setOnCheckedChangeListener
+            selectedTimeIntervalMinutes = when (checkedId) {
+                R.id.radioTime5m -> 5
+                R.id.radioTime15m -> 15
+                R.id.radioTime30m -> 30
+                R.id.radioTime60m -> 60
+                else -> SignalMonitorService.DEFAULT_TIME_INTERVAL_MINUTES
+            }
+            getSharedPreferences(SignalMonitorService.PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putInt(SignalMonitorService.PREF_TIME_INTERVAL_MINUTES, selectedTimeIntervalMinutes)
+                .apply()
+
+            if (binding.switchTellTime.isChecked) {
+                syncServiceConfig()
+            }
+        }
+
+        binding.btnTestTellTime.setOnClickListener {
+            testTimeSpeaker.speakTime()
+        }
+
+        isInitializingUi = false
+    }
+
+    private fun loadSavedUiState() {
+        val prefs = getSharedPreferences(SignalMonitorService.PREFS_NAME, Context.MODE_PRIVATE)
+        selectedIntervalMs = prefs.getLong(
+            SignalMonitorService.PREF_REPEAT_INTERVAL_MS,
+            SignalMonitorService.DEFAULT_REPEAT_INTERVAL_MS
+        )
+        selectedTimeIntervalMinutes = prefs.getInt(
+            SignalMonitorService.PREF_TIME_INTERVAL_MINUTES,
+            SignalMonitorService.DEFAULT_TIME_INTERVAL_MINUTES
+        )
+        val timeEnabled = prefs.getBoolean(SignalMonitorService.PREF_TIME_ENABLED, false)
+
+        val intervalButtonId = when (selectedIntervalMs) {
+            0L -> R.id.radioOnce
+            5000L -> R.id.radio5s
+            30000L -> R.id.radio30s
+            else -> R.id.radio10m
+        }
+        binding.radioGroupInterval.check(intervalButtonId)
+
+        val timeButtonId = when (selectedTimeIntervalMinutes) {
+            5 -> R.id.radioTime5m
+            15 -> R.id.radioTime15m
+            60 -> R.id.radioTime60m
+            else -> R.id.radioTime30m
+        }
+        binding.radioGroupTimeInterval.check(timeButtonId)
+        binding.switchTellTime.isChecked = timeEnabled
     }
 
     override fun onStart() {
@@ -85,6 +168,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         testBeepPlayer.release()
+        testTimeSpeaker.release()
         super.onDestroy()
     }
 
@@ -95,7 +179,7 @@ class MainActivity : AppCompatActivity() {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    private fun ensurePermissionsAndStart() {
+    private fun ensureSignalPermissionsAndStart() {
         val needed = mutableListOf<String>()
         if (!hasPhonePermission()) {
             needed.add(Manifest.permission.READ_PHONE_STATE)
@@ -111,25 +195,53 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (needed.isEmpty()) {
-            startMonitorService()
+            setSignalEnabledAndSync(true)
         } else {
-            permissionLauncher.launch(needed.toTypedArray())
+            signalPermissionLauncher.launch(needed.toTypedArray())
         }
     }
 
-    private fun startMonitorService() {
-        val intent = Intent(this, SignalMonitorService::class.java).apply {
-            action = SignalMonitorService.ACTION_START
-            putExtra(SignalMonitorService.EXTRA_REPEAT_INTERVAL_MS, selectedIntervalMs)
+    private fun ensureNotificationAndEnableTime() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val notifGranted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!notifGranted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return
+            }
         }
-        ContextCompat.startForegroundService(this, intent)
+        setTimeEnabledAndSync(true)
     }
 
-    private fun stopMonitorService() {
+    private fun setSignalEnabledAndSync(enabled: Boolean) {
+        SignalMonitorService.setSignalEnabledPref(this, enabled)
+        syncServiceConfig()
+    }
+
+    private fun setTimeEnabledAndSync(enabled: Boolean) {
+        SignalMonitorService.setTimeEnabledPref(this, enabled)
+        syncServiceConfig()
+    }
+
+    private fun syncServiceConfig() {
+        val prefs = getSharedPreferences(SignalMonitorService.PREFS_NAME, Context.MODE_PRIVATE)
+        val signalEnabled = prefs.getBoolean(SignalMonitorService.PREF_SIGNAL_ENABLED, false)
+        val timeEnabled = prefs.getBoolean(SignalMonitorService.PREF_TIME_ENABLED, false)
+
         val intent = Intent(this, SignalMonitorService::class.java).apply {
-            action = SignalMonitorService.ACTION_STOP
+            action = if (signalEnabled || timeEnabled) {
+                SignalMonitorService.ACTION_SYNC_CONFIG
+            } else {
+                SignalMonitorService.ACTION_STOP
+            }
         }
-        startService(intent)
+        if (signalEnabled || timeEnabled) {
+            ContextCompat.startForegroundService(this, intent)
+        } else {
+            startService(intent)
+        }
     }
 
     private fun renderState(snapshot: SignalSnapshot) {
@@ -137,7 +249,11 @@ class MainActivity : AppCompatActivity() {
 
         if (!snapshot.isMonitoring) {
             binding.cardStatus.setCardBackgroundColor(Color.parseColor("#ECEFF1"))
-            binding.tvStatusTitle.text = "Monitor Stopped"
+            binding.tvStatusTitle.text = if (snapshot.isTimeAnnouncerEnabled) {
+                "Signal Monitor Off • Tell Time On"
+            } else {
+                "Monitor Stopped"
+            }
             binding.tvStatusTitle.setTextColor(Color.parseColor("#37474F"))
             binding.tvStatus.setTextColor(Color.parseColor("#546E7A"))
             binding.btnToggleMonitor.text = "Start Monitoring"

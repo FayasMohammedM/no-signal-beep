@@ -22,7 +22,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Plays an alarm beep whenever your phone loses cellular signal."
+            android:text="Beeps on cellular signal loss and announces the time on your schedule."
             android:textColor="#607D8B"
             android:textSize="14sp" />
 
@@ -113,6 +113,69 @@
                 android:layout_height="wrap_content"
                 android:text="Every 5 seconds" />
         </RadioGroup>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="24dp"
+            android:background="#CFD8DC" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switchTellTime"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Tell Time Automatically"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Speaks the current time on the clock schedule (paused in Silent / DND)."
+            android:textColor="#607D8B"
+            android:textSize="13sp" />
+
+        <RadioGroup
+            android:id="@+id/radioGroupTimeInterval"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp">
+
+            <RadioButton
+                android:id="@+id/radioTime5m"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Every 5 minutes" />
+
+            <RadioButton
+                android:id="@+id/radioTime15m"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Every 15 minutes" />
+
+            <RadioButton
+                android:id="@+id/radioTime30m"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Every 30 minutes (Default)" />
+
+            <RadioButton
+                android:id="@+id/radioTime60m"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Every 1 hour" />
+        </RadioGroup>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTestTellTime"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:text="Test Tell Time" />
 
     </LinearLayout>
 </ScrollView>

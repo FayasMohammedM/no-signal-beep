@@ -7,6 +7,7 @@ A lightweight Android utility app that monitors your cellular signal in the back
 - **Instant Alarm Beep**: Uses Android `ToneGenerator` on `STREAM_ALARM` so you hear the beep when signal drops (`OUT_OF_SERVICE`, `EMERGENCY_ONLY`, `POWER_OFF`, or `0` bars).
 - **Airplane Mode Aware**: Automatically pauses monitoring and suppresses beeps whenever Airplane Mode is turned on.
 - **Silent & DND Aware**: Respects Silent, Vibrate, and Do Not Disturb modes so it won't beep when your phone is silenced.
+- **Auto Tell Time**: Speaks the current time using Android Text-to-Speech on a configurable clock-aligned schedule (5m, 15m, 30m, or 1h), also paused in Silent / DND.
 - **Configurable Retry Interval**: Retries every 10 minutes by default (or once on drop, 30s, or 5s) until signal returns.
 - **Test Beep Button**: Test the alert sound immediately from the main screen.
 - **CI APK Build**: Includes a GitHub Actions workflow (`.github/workflows/build-apk.yml`) that runs unit tests and builds `app-debug.apk` automatically on push.

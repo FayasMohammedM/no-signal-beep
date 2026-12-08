@@ -9,6 +9,8 @@ data class SignalSnapshot(
     val isAirplaneMode: Boolean = false,
     val isSilentOrDnd: Boolean = false,
     val isNoSignal: Boolean = false,
+    val isTimeAnnouncerEnabled: Boolean = false,
+    val timeIntervalMinutes: Int = 30,
     val statusLabel: String = "Idle"
 ) {
     companion object {

@@ -62,14 +62,18 @@ class SignalMonitorService : Service() {
     private lateinit var alarmManager: AlarmManager
     private lateinit var audioManager: AudioManager
     private lateinit var notificationManager: NotificationManager
+    private lateinit var timeSpeaker: TimeSpeaker
     private val beepPlayer = BeepPlayer()
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var currentServiceState: Int = ServiceState.STATE_IN_SERVICE
     private var currentSignalLevel: Int = SignalSnapshot.UNKNOWN_LEVEL
     private var wasNoSignal: Boolean = false
-    private var isMonitoringActive: Boolean = false
+    private var isSignalMonitoringActive: Boolean = false
     private var repeatIntervalMs: Long = DEFAULT_REPEAT_INTERVAL_MS
+
+    private var isTimeAnnouncerEnabled: Boolean = false
+    private var timeIntervalMinutes: Int = DEFAULT_TIME_INTERVAL_MINUTES
 
     private var telephonyCallback: Any? = null
     @Suppress("DEPRECATION")
@@ -79,7 +83,7 @@ class SignalMonitorService : Service() {
     private val systemStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val action = intent?.action ?: return
-            if (isMonitoringActive && (
+            if (isSignalMonitoringActive && (
                     action == Intent.ACTION_AIRPLANE_MODE_CHANGED ||
                         action == AudioManager.RINGER_MODE_CHANGED_ACTION ||
                         action == NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED
@@ -100,35 +104,76 @@ class SignalMonitorService : Service() {
         alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        timeSpeaker = TimeSpeaker(this)
         createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                stopMonitoring()
+                setSignalEnabledPref(this, false)
+                setTimeEnabledPref(this, false)
+                stopAllMonitoring()
                 stopSelf()
                 return START_NOT_STICKY
+            }
+            ACTION_RETRY_BEEP -> {
+                if (isSignalMonitoringActive) {
+                    triggerRetryBeep()
+                }
+                return START_STICKY
+            }
+            ACTION_ANNOUNCE_TIME -> {
+                loadPrefs()
+                if (isTimeAnnouncerEnabled) {
+                    if (!isSilentOrDndOn()) {
+                        timeSpeaker.speakTime()
+                    }
+                    scheduleNextTimeAnnouncement()
+                }
+                return START_STICKY
             }
             ACTION_UPDATE_INTERVAL -> {
                 repeatIntervalMs = intent.getLongExtra(EXTRA_REPEAT_INTERVAL_MS, DEFAULT_REPEAT_INTERVAL_MS)
                 rescheduleBeepIfNeeded()
                 return START_STICKY
             }
-            ACTION_RETRY_BEEP -> {
-                if (isMonitoringActive) {
-                    triggerRetryBeep()
-                }
-                return START_STICKY
-            }
             else -> {
-                repeatIntervalMs = intent?.getLongExtra(EXTRA_REPEAT_INTERVAL_MS, DEFAULT_REPEAT_INTERVAL_MS)
-                    ?: DEFAULT_REPEAT_INTERVAL_MS
-                startForegroundWithNotification("Monitoring cellular signal...")
-                startMonitoring()
+                loadPrefs()
+                if (!isSignalMonitoringActive && !isTimeAnnouncerEnabled) {
+                    stopAllMonitoring()
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+                startForegroundWithNotification(buildStatusSummary())
+                syncFeatureStates()
                 return START_STICKY
             }
         }
+    }
+
+    private fun loadPrefs() {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        isSignalMonitoringActive = prefs.getBoolean(PREF_SIGNAL_ENABLED, false)
+        repeatIntervalMs = prefs.getLong(PREF_REPEAT_INTERVAL_MS, DEFAULT_REPEAT_INTERVAL_MS)
+        isTimeAnnouncerEnabled = prefs.getBoolean(PREF_TIME_ENABLED, false)
+        timeIntervalMinutes = prefs.getInt(PREF_TIME_INTERVAL_MINUTES, DEFAULT_TIME_INTERVAL_MINUTES)
+    }
+
+    private fun syncFeatureStates() {
+        if (isSignalMonitoringActive) {
+            startSignalMonitoring()
+        } else {
+            stopSignalMonitoringOnly()
+        }
+
+        if (isTimeAnnouncerEnabled) {
+            scheduleNextTimeAnnouncement()
+        } else {
+            cancelTimeAnnouncement()
+        }
+
+        publishSnapshot()
     }
 
     private fun triggerRetryBeep() {
@@ -163,24 +208,27 @@ class SignalMonitorService : Service() {
         }
     }
 
-    private fun startMonitoring() {
+    private fun startSignalMonitoring() {
         val hasPhonePerm = ContextCompat.checkSelfPermission(
             this,
             Manifest.permission.READ_PHONE_STATE
         ) == PackageManager.PERMISSION_GRANTED
 
         if (!hasPhonePerm) {
-            SignalMonitorState.update(
-                SignalSnapshot(
-                    isMonitoring = false,
-                    statusLabel = "Missing Phone State permission"
+            isSignalMonitoringActive = false
+            setSignalEnabledPref(this, false)
+            if (!isTimeAnnouncerEnabled) {
+                SignalMonitorState.update(
+                    SignalSnapshot(
+                        isMonitoring = false,
+                        statusLabel = "Missing Phone State permission"
+                    )
                 )
-            )
-            stopSelf()
+                stopSelf()
+            }
             return
         }
 
-        isMonitoringActive = true
         registerSystemStateReceiver()
         unregisterCallbacks()
 
@@ -219,7 +267,6 @@ class SignalMonitorService : Service() {
             )
         }
 
-        // Seed initial state from TelephonyManager if available
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             try {
                 val initialState = telephonyManager.serviceState?.state ?: ServiceState.STATE_IN_SERVICE
@@ -247,26 +294,8 @@ class SignalMonitorService : Service() {
             airplaneMode,
             silentOrDnd
         )
-        val label = SignalStateEvaluator.formatStatusLabel(
-            serviceState,
-            signalLevel,
-            airplaneMode,
-            silentOrDnd
-        )
 
-        SignalMonitorState.update(
-            SignalSnapshot(
-                isMonitoring = true,
-                serviceState = serviceState,
-                signalLevel = signalLevel,
-                isAirplaneMode = airplaneMode,
-                isSilentOrDnd = silentOrDnd,
-                isNoSignal = isNoSignal,
-                statusLabel = label
-            )
-        )
-
-        updateNotification(label)
+        publishSnapshot()
 
         if (isNoSignal && !wasNoSignal) {
             wasNoSignal = true
@@ -276,6 +305,56 @@ class SignalMonitorService : Service() {
             wasNoSignal = false
             cancelScheduledBeeps()
         }
+    }
+
+    private fun publishSnapshot() {
+        val airplaneMode = isAirplaneModeOn()
+        val silentOrDnd = isSilentOrDndOn()
+        val isNoSignal = if (isSignalMonitoringActive) {
+            SignalStateEvaluator.isNoSignal(currentServiceState, currentSignalLevel, airplaneMode, silentOrDnd)
+        } else {
+            false
+        }
+        val label = if (isSignalMonitoringActive) {
+            SignalStateEvaluator.formatStatusLabel(currentServiceState, currentSignalLevel, airplaneMode, silentOrDnd)
+        } else if (isTimeAnnouncerEnabled) {
+            "Auto Tell Time: Every $timeIntervalMinutes min"
+        } else {
+            "Stopped"
+        }
+
+        SignalMonitorState.update(
+            SignalSnapshot(
+                isMonitoring = isSignalMonitoringActive,
+                serviceState = currentServiceState,
+                signalLevel = currentSignalLevel,
+                isAirplaneMode = airplaneMode,
+                isSilentOrDnd = silentOrDnd,
+                isNoSignal = isNoSignal,
+                isTimeAnnouncerEnabled = isTimeAnnouncerEnabled,
+                timeIntervalMinutes = timeIntervalMinutes,
+                statusLabel = label
+            )
+        )
+        updateNotification(buildStatusSummary())
+    }
+
+    private fun buildStatusSummary(): String {
+        val parts = mutableListOf<String>()
+        if (isSignalMonitoringActive) {
+            parts.add(
+                SignalStateEvaluator.formatStatusLabel(
+                    currentServiceState,
+                    currentSignalLevel,
+                    isAirplaneModeOn(),
+                    isSilentOrDndOn()
+                )
+            )
+        }
+        if (isTimeAnnouncerEnabled) {
+            parts.add("Tell Time: Every ${timeIntervalMinutes}m")
+        }
+        return if (parts.isEmpty()) "Idle" else parts.joinToString(" • ")
     }
 
     private fun rescheduleBeepIfNeeded() {
@@ -300,6 +379,24 @@ class SignalMonitorService : Service() {
         alarmManager.cancel(retryPendingIntent())
     }
 
+    private fun scheduleNextTimeAnnouncement() {
+        cancelTimeAnnouncement()
+        val delayMs = TimeAnnouncerHelper.nextAnnouncementDelayMs(
+            System.currentTimeMillis(),
+            timeIntervalMinutes
+        )
+        val triggerAt = SystemClock.elapsedRealtime() + delayMs
+        alarmManager.setAndAllowWhileIdle(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            triggerAt,
+            timePendingIntent()
+        )
+    }
+
+    private fun cancelTimeAnnouncement() {
+        alarmManager.cancel(timePendingIntent())
+    }
+
     private fun retryPendingIntent(): PendingIntent {
         val intent = Intent(this, SignalMonitorService::class.java).apply {
             action = ACTION_RETRY_BEEP
@@ -307,6 +404,18 @@ class SignalMonitorService : Service() {
         return PendingIntent.getService(
             this,
             RETRY_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun timePendingIntent(): PendingIntent {
+        val intent = Intent(this, SignalMonitorService::class.java).apply {
+            action = ACTION_ANNOUNCE_TIME
+        }
+        return PendingIntent.getService(
+            this,
+            TIME_REQUEST_CODE,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -354,12 +463,18 @@ class SignalMonitorService : Service() {
         }
     }
 
-    private fun stopMonitoring() {
-        isMonitoringActive = false
+    private fun stopSignalMonitoringOnly() {
         cancelScheduledBeeps()
         unregisterSystemStateReceiver()
         unregisterCallbacks()
         wasNoSignal = false
+    }
+
+    private fun stopAllMonitoring() {
+        isSignalMonitoringActive = false
+        isTimeAnnouncerEnabled = false
+        stopSignalMonitoringOnly()
+        cancelTimeAnnouncement()
         SignalMonitorState.update(SignalSnapshot(isMonitoring = false, statusLabel = "Stopped"))
     }
 
@@ -369,7 +484,7 @@ class SignalMonitorService : Service() {
             "Signal Monitor",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Monitors cellular signal and beeps when signal is lost"
+            description = "Monitors cellular signal and announces time"
         }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(channel)
@@ -406,8 +521,9 @@ class SignalMonitorService : Service() {
     }
 
     override fun onDestroy() {
-        stopMonitoring()
+        stopAllMonitoring()
         beepPlayer.release()
+        timeSpeaker.release()
         super.onDestroy()
     }
 
@@ -416,14 +532,38 @@ class SignalMonitorService : Service() {
     companion object {
         const val ACTION_START = "com.utility.nosignalbeep.ACTION_START"
         const val ACTION_STOP = "com.utility.nosignalbeep.ACTION_STOP"
+        const val ACTION_SYNC_CONFIG = "com.utility.nosignalbeep.ACTION_SYNC_CONFIG"
         const val ACTION_UPDATE_INTERVAL = "com.utility.nosignalbeep.ACTION_UPDATE_INTERVAL"
         const val ACTION_RETRY_BEEP = "com.utility.nosignalbeep.ACTION_RETRY_BEEP"
+        const val ACTION_ANNOUNCE_TIME = "com.utility.nosignalbeep.ACTION_ANNOUNCE_TIME"
         const val EXTRA_REPEAT_INTERVAL_MS = "extra_repeat_interval_ms"
         const val DEFAULT_REPEAT_INTERVAL_MS = 10L * 60L * 1000L
+        const val DEFAULT_TIME_INTERVAL_MINUTES = 30
+
+        const val PREFS_NAME = "no_signal_beep_prefs"
+        const val PREF_SIGNAL_ENABLED = "pref_signal_enabled"
+        const val PREF_REPEAT_INTERVAL_MS = "pref_repeat_interval_ms"
+        const val PREF_TIME_ENABLED = "pref_time_enabled"
+        const val PREF_TIME_INTERVAL_MINUTES = "pref_time_interval_minutes"
 
         private const val ALARM_THRESHOLD_MS = 60_000L
         private const val RETRY_REQUEST_CODE = 2002
+        private const val TIME_REQUEST_CODE = 2003
         private const val CHANNEL_ID = "signal_monitor_channel"
         private const val NOTIFICATION_ID = 1001
+
+        fun setSignalEnabledPref(context: Context, enabled: Boolean) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_SIGNAL_ENABLED, enabled)
+                .apply()
+        }
+
+        fun setTimeEnabledPref(context: Context, enabled: Boolean) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREF_TIME_ENABLED, enabled)
+                .apply()
+        }
     }
 }
