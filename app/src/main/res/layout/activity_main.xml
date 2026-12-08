@@ -224,7 +224,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Voice Keywords:\n• \"Time\" / \"What time\" / \"நேரம்\" / \"மணி\" -> Speaks time in Tamil\n• \"5 minutes\" / \"Timer 10 minutes\" / \"5 நிமிடம்\" -> Sets reminder\n• \"Cancel timer\" -> Cancels active reminder"
+            android:text="Voice Keywords:\n• &quot;Time&quot; / &quot;What time&quot; / &quot;நேரம்&quot; / &quot;மணி&quot; -> Speaks time in Tamil\n• &quot;5 minutes&quot; / &quot;Timer 10 minutes&quot; / &quot;5 நிமிடம்&quot; -> Sets reminder\n• &quot;Cancel timer&quot; -> Cancels active reminder"
             android:textColor="#546E7A"
             android:textSize="12sp" />
 
