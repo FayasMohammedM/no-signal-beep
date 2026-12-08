@@ -175,7 +175,31 @@
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:layout_marginTop="8dp"
-            android:text="Test Tell Time" />
+            android:text="Test Tell Time (Tamil)" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnVoiceTellTime"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="10dp"
+            android:text="Ask Time by Voice" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/switchContinuousVoice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Keep Listening (When App Open)"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/tvVoiceStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Voice listen off"
+            android:textColor="#607D8B"
+            android:textSize="13sp" />
 
     </LinearLayout>
 </ScrollView>

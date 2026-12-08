@@ -18,6 +18,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private val testBeepPlayer = BeepPlayer()
     private lateinit var testTimeSpeaker: TimeSpeaker
+    private lateinit var voiceTimeListener: VoiceTimeListener
+    private var pendingContinuousVoice: Boolean = false
     private var selectedIntervalMs: Long = SignalMonitorService.DEFAULT_REPEAT_INTERVAL_MS
     private var selectedTimeIntervalMinutes: Int = SignalMonitorService.DEFAULT_TIME_INTERVAL_MINUTES
     private var isInitializingUi: Boolean = true
@@ -48,11 +50,35 @@ class MainActivity : AppCompatActivity() {
         setTimeEnabledAndSync(true)
     }
 
+    private val audioPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            voiceTimeListener.startListening(continuous = pendingContinuousVoice)
+        } else {
+            binding.switchContinuousVoice.isChecked = false
+            Toast.makeText(
+                this,
+                "Microphone permission is required for voice time requests.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         testTimeSpeaker = TimeSpeaker(this)
+        voiceTimeListener = VoiceTimeListener(
+            context = this,
+            onSpeechDetected = {
+                testTimeSpeaker.speakTime()
+            },
+            onStatusChanged = { status ->
+                binding.tvVoiceStatus.text = status
+            }
+        )
 
         loadSavedUiState()
 
@@ -123,6 +149,19 @@ class MainActivity : AppCompatActivity() {
             testTimeSpeaker.speakTime()
         }
 
+        binding.btnVoiceTellTime.setOnClickListener {
+            ensureAudioPermissionAndListen(continuous = false)
+        }
+
+        binding.switchContinuousVoice.setOnCheckedChangeListener { _, isChecked ->
+            if (isInitializingUi) return@setOnCheckedChangeListener
+            if (isChecked) {
+                ensureAudioPermissionAndListen(continuous = true)
+            } else {
+                voiceTimeListener.stopListening()
+            }
+        }
+
         isInitializingUi = false
     }
 
@@ -163,12 +202,17 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         SignalMonitorState.removeListener(stateListener)
+        if (binding.switchContinuousVoice.isChecked) {
+            binding.switchContinuousVoice.isChecked = false
+        }
+        voiceTimeListener.stopListening()
         super.onStop()
     }
 
     override fun onDestroy() {
         testBeepPlayer.release()
         testTimeSpeaker.release()
+        voiceTimeListener.destroy()
         super.onDestroy()
     }
 
@@ -213,6 +257,19 @@ class MainActivity : AppCompatActivity() {
             }
         }
         setTimeEnabledAndSync(true)
+    }
+
+    private fun ensureAudioPermissionAndListen(continuous: Boolean) {
+        pendingContinuousVoice = continuous
+        val micGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (micGranted) {
+            voiceTimeListener.startListening(continuous = continuous)
+        } else {
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
     }
 
     private fun setSignalEnabledAndSync(enabled: Boolean) {

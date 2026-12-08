@@ -17,7 +17,13 @@ class TimeSpeaker(context: Context) {
             if (status == TextToSpeech.SUCCESS) {
                 val engine = tts
                 if (engine != null) {
-                    engine.language = Locale.getDefault()
+                    val tamilLocale = Locale("ta", "IN")
+                    val langResult = engine.setLanguage(tamilLocale)
+                    if (langResult == TextToSpeech.LANG_MISSING_DATA ||
+                        langResult == TextToSpeech.LANG_NOT_SUPPORTED
+                    ) {
+                        Log.w("TimeSpeaker", "Tamil TTS language not fully available (result=$langResult)")
+                    }
                     engine.setAudioAttributes(
                         AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_ALARM)
