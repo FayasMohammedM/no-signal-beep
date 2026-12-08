@@ -43,7 +43,10 @@ class TimeSpeaker(context: Context) {
     }
 
     fun speakTime(epochMs: Long = System.currentTimeMillis()) {
-        val text = TimeAnnouncerHelper.formatSpokenTime(epochMs)
+        speakText(TimeAnnouncerHelper.formatSpokenTime(epochMs))
+    }
+
+    fun speakText(text: String) {
         if (isReady) {
             speakNow(text)
         } else {

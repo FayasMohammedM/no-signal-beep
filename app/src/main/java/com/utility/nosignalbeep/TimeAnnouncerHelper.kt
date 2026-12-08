@@ -37,4 +37,20 @@ object TimeAnnouncerHelper {
             "இப்போது நேரம் $period $hour12 மணி $minute நிமிடம்"
         }
     }
+
+    fun formatTimerSetTamil(minutes: Int): String {
+        return "$minutes நிமிடத்திற்கு நினைவூட்டல் அமைக்கப்பட்டது"
+    }
+
+    fun formatTimerFinishedTamil(
+        minutes: Int,
+        epochMs: Long,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String {
+        return "$minutes நிமிடம் முடிந்துவிட்டது. ${formatSpokenTime(epochMs, zoneId)}"
+    }
+
+    fun formatTimerCancelledTamil(): String {
+        return "நினைவூட்டல் ரத்து செய்யப்பட்டது"
+    }
 }

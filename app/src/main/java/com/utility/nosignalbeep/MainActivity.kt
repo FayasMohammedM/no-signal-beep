@@ -7,7 +7,12 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.widget.Toast
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -72,11 +77,13 @@ class MainActivity : AppCompatActivity() {
         testTimeSpeaker = TimeSpeaker(this)
         voiceTimeListener = VoiceTimeListener(
             context = this,
-            onSpeechDetected = {
-                testTimeSpeaker.speakTime()
+            onSpeechDetected = { spokenText ->
+                handleVoiceCommand(spokenText)
             },
             onStatusChanged = { status ->
-                binding.tvVoiceStatus.text = status
+                if (!status.startsWith("Heard:")) {
+                    binding.tvVoiceStatus.text = status
+                }
             }
         )
 
@@ -160,6 +167,11 @@ class MainActivity : AppCompatActivity() {
             } else {
                 voiceTimeListener.stopListening()
             }
+        }
+
+        binding.btnCancelTimer.setOnClickListener {
+            cancelVoiceTimer()
+            testTimeSpeaker.speakText(TimeAnnouncerHelper.formatTimerCancelledTamil())
         }
 
         isInitializingUi = false
@@ -259,6 +271,43 @@ class MainActivity : AppCompatActivity() {
         setTimeEnabledAndSync(true)
     }
 
+    private fun handleVoiceCommand(spokenText: String) {
+        when (val cmd = VoiceCommandParser.parse(spokenText)) {
+            is VoiceCommand.TellTime -> {
+                testTimeSpeaker.speakTime()
+                binding.tvVoiceStatus.text = "Heard: \"$spokenText\" -> Telling time in Tamil"
+            }
+            is VoiceCommand.SetTimer -> {
+                startVoiceTimer(cmd.minutes)
+                testTimeSpeaker.speakText(TimeAnnouncerHelper.formatTimerSetTamil(cmd.minutes))
+                binding.tvVoiceStatus.text = "Heard: \"$spokenText\" -> Timer set for ${cmd.minutes} min"
+            }
+            is VoiceCommand.CancelTimer -> {
+                cancelVoiceTimer()
+                testTimeSpeaker.speakText(TimeAnnouncerHelper.formatTimerCancelledTamil())
+                binding.tvVoiceStatus.text = "Heard: \"$spokenText\" -> Timer cancelled"
+            }
+            is VoiceCommand.Unknown -> {
+                binding.tvVoiceStatus.text = "Heard: \"$spokenText\" — say \"time\" or \"5 minutes\""
+            }
+        }
+    }
+
+    private fun startVoiceTimer(minutes: Int) {
+        val intent = Intent(this, SignalMonitorService::class.java).apply {
+            action = SignalMonitorService.ACTION_SET_TIMER
+            putExtra(SignalMonitorService.EXTRA_TIMER_MINUTES, minutes)
+        }
+        ContextCompat.startForegroundService(this, intent)
+    }
+
+    private fun cancelVoiceTimer() {
+        val intent = Intent(this, SignalMonitorService::class.java).apply {
+            action = SignalMonitorService.ACTION_CANCEL_TIMER
+        }
+        startService(intent)
+    }
+
     private fun ensureAudioPermissionAndListen(continuous: Boolean) {
         pendingContinuousVoice = continuous
         val micGranted = ContextCompat.checkSelfPermission(
@@ -303,6 +352,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderState(snapshot: SignalSnapshot) {
         binding.tvStatus.text = snapshot.statusLabel
+
+        if (snapshot.timerEndEpochMs > 0L && snapshot.activeTimerMinutes > 0) {
+            val endTime = Instant.ofEpochMilli(snapshot.timerEndEpochMs)
+                .atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault()))
+            binding.tvTimerStatus.text = "Active Timer: ${snapshot.activeTimerMinutes} min (at $endTime)"
+            binding.tvTimerStatus.visibility = View.VISIBLE
+            binding.btnCancelTimer.visibility = View.VISIBLE
+        } else {
+            binding.tvTimerStatus.visibility = View.GONE
+            binding.btnCancelTimer.visibility = View.GONE
+        }
 
         if (!snapshot.isMonitoring) {
             binding.cardStatus.setCardBackgroundColor(Color.parseColor("#ECEFF1"))

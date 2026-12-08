@@ -11,6 +11,8 @@ data class SignalSnapshot(
     val isNoSignal: Boolean = false,
     val isTimeAnnouncerEnabled: Boolean = false,
     val timeIntervalMinutes: Int = 30,
+    val activeTimerMinutes: Int = 0,
+    val timerEndEpochMs: Long = 0L,
     val statusLabel: String = "Idle"
 ) {
     companion object {
