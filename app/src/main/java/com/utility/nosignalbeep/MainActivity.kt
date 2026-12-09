@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.WindowManager
 import android.widget.Toast
 import java.time.Instant
 import java.time.ZoneId
@@ -165,8 +166,10 @@ class MainActivity : AppCompatActivity() {
         binding.switchContinuousVoice.setOnCheckedChangeListener { _, isChecked ->
             if (isInitializingUi) return@setOnCheckedChangeListener
             if (isChecked) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 ensureAudioPermissionAndListen(continuous = true)
             } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 voiceTimeListener.stopListening()
             }
         }
@@ -216,6 +219,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         SignalMonitorState.removeListener(stateListener)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (binding.switchContinuousVoice.isChecked) {
             binding.switchContinuousVoice.isChecked = false
         }
