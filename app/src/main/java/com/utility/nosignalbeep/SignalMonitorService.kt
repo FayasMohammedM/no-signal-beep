@@ -432,11 +432,7 @@ class SignalMonitorService : Service() {
         }
         if (repeatIntervalMs >= ALARM_THRESHOLD_MS) {
             val triggerAt = SystemClock.elapsedRealtime() + repeatIntervalMs
-            alarmManager.setAndAllowWhileIdle(
-                AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                triggerAt,
-                retryPendingIntent()
-            )
+            scheduleAlarm(triggerAt, retryPendingIntent())
         } else {
             mainHandler.postDelayed(repeatBeepRunnable, repeatIntervalMs)
         }
@@ -454,11 +450,7 @@ class SignalMonitorService : Service() {
             timeIntervalMinutes
         )
         val triggerAt = SystemClock.elapsedRealtime() + delayMs
-        alarmManager.setAndAllowWhileIdle(
-            AlarmManager.ELAPSED_REALTIME_WAKEUP,
-            triggerAt,
-            timePendingIntent()
-        )
+        scheduleAlarm(triggerAt, timePendingIntent())
     }
 
     private fun cancelTimeAnnouncement() {
@@ -477,11 +469,31 @@ class SignalMonitorService : Service() {
             .putLong(PREF_TIMER_END_EPOCH_MS, activeTimerEndEpochMs)
             .apply()
 
-        alarmManager.setAndAllowWhileIdle(
-            AlarmManager.ELAPSED_REALTIME_WAKEUP,
+        scheduleAlarm(
             SystemClock.elapsedRealtime() + delayMs,
             timerPendingIntent()
         )
+    }
+
+    private fun scheduleAlarm(triggerAtElapsed: Long, pendingIntent: PendingIntent) {
+        val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            alarmManager.canScheduleExactAlarms()
+        } else {
+            true
+        }
+        if (canExact) {
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                triggerAtElapsed,
+                pendingIntent
+            )
+        } else {
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                triggerAtElapsed,
+                pendingIntent
+            )
+        }
     }
 
     private fun cancelTimer() {

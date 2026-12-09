@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
@@ -179,6 +181,10 @@ class MainActivity : AppCompatActivity() {
             testTimeSpeaker.speakText(TimeAnnouncerHelper.formatTimerCancelledTamil())
         }
 
+        binding.btnBatteryOptimization.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+
         isInitializingUi = false
     }
 
@@ -215,6 +221,13 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         SignalMonitorState.addListener(stateListener)
+        updateBatteryButtonVisibility()
+    }
+
+    private fun updateBatteryButtonVisibility() {
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val ignoring = powerManager.isIgnoringBatteryOptimizations(packageName)
+        binding.btnBatteryOptimization.visibility = if (ignoring) View.GONE else View.VISIBLE
     }
 
     override fun onStop() {
