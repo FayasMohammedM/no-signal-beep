@@ -383,8 +383,9 @@ class SignalMonitorService : Service() {
 
         if (isNoSignal && !wasNoSignal) {
             wasNoSignal = true
-            beepPlayer.playBeep()
-            rescheduleBeepIfNeeded()
+            if (!isInCall()) {
+                timeSpeaker.speakText("Signal lost")
+            }
         } else if (!isNoSignal && wasNoSignal) {
             wasNoSignal = false
             cancelScheduledBeeps()
