@@ -156,7 +156,7 @@ class SignalMonitorService : Service() {
                 activeTimerMinutes = 0
                 activeTimerEndEpochMs = 0L
                 publishSnapshot()
-                if (!isSilentOrDndOn() && firedMinutes > 0) {
+                if (!isSilentOrDndOn() && !isInCall() && firedMinutes > 0) {
                     beepPlayer.playBeep()
                     timeSpeaker.speakText(
                         TimeAnnouncerHelper.formatTimerFinishedTamil(
@@ -180,7 +180,7 @@ class SignalMonitorService : Service() {
             ACTION_ANNOUNCE_TIME -> {
                 loadPrefs()
                 if (isTimeAnnouncerEnabled) {
-                    if (!isSilentOrDndOn()) {
+                    if (!isSilentOrDndOn() && !isInCall()) {
                         timeSpeaker.speakTime()
                     }
                     scheduleNextTimeAnnouncement()
@@ -240,7 +240,9 @@ class SignalMonitorService : Service() {
     private fun triggerRetryBeep() {
         val airplaneMode = isAirplaneModeOn()
         val silentOrDnd = isSilentOrDndOn()
-        if (SignalStateEvaluator.isNoSignal(currentServiceState, currentSignalLevel, airplaneMode, silentOrDnd)) {
+        if (!isInCall() &&
+            SignalStateEvaluator.isNoSignal(currentServiceState, currentSignalLevel, airplaneMode, silentOrDnd)
+        ) {
             beepPlayer.playBeep()
             rescheduleBeepIfNeeded()
         }
@@ -254,6 +256,27 @@ class SignalMonitorService : Service() {
         val isSilentOrVibrate = audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL
         val isDndActive = notificationManager.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
         return isSilentOrVibrate || isDndActive
+    }
+
+    private fun isInCall(): Boolean {
+        val mode = audioManager.mode
+        val audioInCall = mode == AudioManager.MODE_IN_CALL ||
+            mode == AudioManager.MODE_IN_COMMUNICATION ||
+            mode == AudioManager.MODE_RINGTONE
+        if (audioInCall) return true
+
+        val hasPhonePerm = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.READ_PHONE_STATE
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasPhonePerm) return false
+
+        return try {
+            @Suppress("DEPRECATION")
+            telephonyManager.callState != TelephonyManager.CALL_STATE_IDLE
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     private fun startForegroundWithNotification(contentText: String) {
