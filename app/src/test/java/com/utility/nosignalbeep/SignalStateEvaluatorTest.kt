@@ -23,8 +23,8 @@ class SignalStateEvaluatorTest {
     }
 
     @Test
-    fun inServiceWithZeroBarsIsNoSignal() {
-        assertTrue(SignalStateEvaluator.isNoSignal(ServiceState.STATE_IN_SERVICE, 0))
+    fun inServiceWithZeroBarsIsStillConnected() {
+        assertFalse(SignalStateEvaluator.isNoSignal(ServiceState.STATE_IN_SERVICE, 0))
     }
 
     @Test

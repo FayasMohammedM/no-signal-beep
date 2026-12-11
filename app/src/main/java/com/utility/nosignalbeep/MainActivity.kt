@@ -28,7 +28,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var testTimeSpeaker: TimeSpeaker
     private lateinit var voiceTimeListener: VoiceTimeListener
     private var pendingContinuousVoice: Boolean = false
-    private var selectedIntervalMs: Long = SignalMonitorService.DEFAULT_REPEAT_INTERVAL_MS
     private var selectedTimeIntervalMinutes: Int = SignalMonitorService.DEFAULT_TIME_INTERVAL_MINUTES
     private var isInitializingUi: Boolean = true
 
@@ -104,30 +103,6 @@ class MainActivity : AppCompatActivity() {
             testBeepPlayer.playBeep()
         }
 
-        binding.chipGroupInterval.setOnCheckedStateChangeListener { _, checkedIds ->
-            if (isInitializingUi) return@setOnCheckedStateChangeListener
-            val checkedId = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
-            selectedIntervalMs = when (checkedId) {
-                R.id.chipOnce -> 0L
-                R.id.chip5s -> 5000L
-                R.id.chip30s -> 30000L
-                R.id.chip10m -> SignalMonitorService.DEFAULT_REPEAT_INTERVAL_MS
-                else -> SignalMonitorService.DEFAULT_REPEAT_INTERVAL_MS
-            }
-            getSharedPreferences(SignalMonitorService.PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putLong(SignalMonitorService.PREF_REPEAT_INTERVAL_MS, selectedIntervalMs)
-                .apply()
-
-            if (SignalMonitorState.current.isMonitoring) {
-                val updateIntent = Intent(this, SignalMonitorService::class.java).apply {
-                    action = SignalMonitorService.ACTION_UPDATE_INTERVAL
-                    putExtra(SignalMonitorService.EXTRA_REPEAT_INTERVAL_MS, selectedIntervalMs)
-                }
-                startService(updateIntent)
-            }
-        }
-
         binding.switchTellTime.setOnCheckedChangeListener { _, isChecked ->
             if (isInitializingUi) return@setOnCheckedChangeListener
             if (isChecked) {
@@ -190,23 +165,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadSavedUiState() {
         val prefs = getSharedPreferences(SignalMonitorService.PREFS_NAME, Context.MODE_PRIVATE)
-        selectedIntervalMs = prefs.getLong(
-            SignalMonitorService.PREF_REPEAT_INTERVAL_MS,
-            SignalMonitorService.DEFAULT_REPEAT_INTERVAL_MS
-        )
         selectedTimeIntervalMinutes = prefs.getInt(
             SignalMonitorService.PREF_TIME_INTERVAL_MINUTES,
             SignalMonitorService.DEFAULT_TIME_INTERVAL_MINUTES
         )
         val timeEnabled = prefs.getBoolean(SignalMonitorService.PREF_TIME_ENABLED, false)
-
-        val intervalButtonId = when (selectedIntervalMs) {
-            0L -> R.id.chipOnce
-            5000L -> R.id.chip5s
-            30000L -> R.id.chip30s
-            else -> R.id.chip10m
-        }
-        binding.chipGroupInterval.check(intervalButtonId)
 
         val timeButtonId = when (selectedTimeIntervalMinutes) {
             5 -> R.id.chipTime5m

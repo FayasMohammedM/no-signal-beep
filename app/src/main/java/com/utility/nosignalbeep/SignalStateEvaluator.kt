@@ -23,17 +23,14 @@ data class SignalSnapshot(
 object SignalStateEvaluator {
     fun isNoSignal(
         serviceState: Int,
-        signalLevel: Int,
+        @Suppress("UNUSED_PARAMETER") signalLevel: Int,
         isAirplaneMode: Boolean = false,
         isSilentOrDnd: Boolean = false
     ): Boolean {
         if (isAirplaneMode || isSilentOrDnd) {
             return false
         }
-        if (serviceState != ServiceState.STATE_IN_SERVICE) {
-            return true
-        }
-        return signalLevel == 0
+        return serviceState != ServiceState.STATE_IN_SERVICE
     }
 
     fun formatStatusLabel(
