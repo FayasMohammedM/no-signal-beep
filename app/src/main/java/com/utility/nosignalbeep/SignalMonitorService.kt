@@ -70,13 +70,13 @@ class SignalMonitorService : Service() {
     private var currentSignalLevel: Int = SignalSnapshot.UNKNOWN_LEVEL
     private var wasNoSignal: Boolean = false
     private var isSignalMonitoringActive: Boolean = false
-    private var repeatIntervalMs: Long = DEFAULT_REPEAT_INTERVAL_MS
 
     private var isTimeAnnouncerEnabled: Boolean = false
     private var timeIntervalMinutes: Int = DEFAULT_TIME_INTERVAL_MINUTES
 
     private var activeTimerMinutes: Int = 0
     private var activeTimerEndEpochMs: Long = 0L
+    private var lastNotificationText: String? = null
 
     private var telephonyCallback: Any? = null
     @Suppress("DEPRECATION")
@@ -95,10 +95,6 @@ class SignalMonitorService : Service() {
                 handleSignalUpdate(currentServiceState, currentSignalLevel)
             }
         }
-    }
-
-    private val repeatBeepRunnable = Runnable {
-        triggerRetryBeep()
     }
 
     private val stopIfIdleRunnable = Runnable {
@@ -171,12 +167,6 @@ class SignalMonitorService : Service() {
                 }
                 return START_STICKY
             }
-            ACTION_RETRY_BEEP -> {
-                if (isSignalMonitoringActive) {
-                    triggerRetryBeep()
-                }
-                return START_STICKY
-            }
             ACTION_ANNOUNCE_TIME -> {
                 loadPrefs()
                 if (isTimeAnnouncerEnabled) {
@@ -185,11 +175,6 @@ class SignalMonitorService : Service() {
                     }
                     scheduleNextTimeAnnouncement()
                 }
-                return START_STICKY
-            }
-            ACTION_UPDATE_INTERVAL -> {
-                repeatIntervalMs = intent.getLongExtra(EXTRA_REPEAT_INTERVAL_MS, DEFAULT_REPEAT_INTERVAL_MS)
-                rescheduleBeepIfNeeded()
                 return START_STICKY
             }
             else -> {
@@ -209,7 +194,6 @@ class SignalMonitorService : Service() {
     private fun loadPrefs() {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         isSignalMonitoringActive = prefs.getBoolean(PREF_SIGNAL_ENABLED, false)
-        repeatIntervalMs = prefs.getLong(PREF_REPEAT_INTERVAL_MS, DEFAULT_REPEAT_INTERVAL_MS)
         isTimeAnnouncerEnabled = prefs.getBoolean(PREF_TIME_ENABLED, false)
         timeIntervalMinutes = prefs.getInt(PREF_TIME_INTERVAL_MINUTES, DEFAULT_TIME_INTERVAL_MINUTES)
         activeTimerMinutes = prefs.getInt(PREF_TIMER_MINUTES, 0)
@@ -388,7 +372,6 @@ class SignalMonitorService : Service() {
             }
         } else if (!isNoSignal && wasNoSignal) {
             wasNoSignal = false
-            cancelScheduledBeeps()
         }
     }
 
@@ -614,7 +597,6 @@ class SignalMonitorService : Service() {
     }
 
     private fun stopSignalMonitoringOnly() {
-        cancelScheduledBeeps()
         unregisterSystemStateReceiver()
         unregisterCallbacks()
         wasNoSignal = false
@@ -668,6 +650,8 @@ class SignalMonitorService : Service() {
     }
 
     private fun updateNotification(contentText: String) {
+        if (contentText == lastNotificationText) return
+        lastNotificationText = contentText
         val manager = getSystemService(NotificationManager::class.java)
         manager.notify(NOTIFICATION_ID, buildNotification(contentText))
     }
@@ -685,27 +669,20 @@ class SignalMonitorService : Service() {
         const val ACTION_START = "com.utility.nosignalbeep.ACTION_START"
         const val ACTION_STOP = "com.utility.nosignalbeep.ACTION_STOP"
         const val ACTION_SYNC_CONFIG = "com.utility.nosignalbeep.ACTION_SYNC_CONFIG"
-        const val ACTION_UPDATE_INTERVAL = "com.utility.nosignalbeep.ACTION_UPDATE_INTERVAL"
-        const val ACTION_RETRY_BEEP = "com.utility.nosignalbeep.ACTION_RETRY_BEEP"
         const val ACTION_ANNOUNCE_TIME = "com.utility.nosignalbeep.ACTION_ANNOUNCE_TIME"
         const val ACTION_SET_TIMER = "com.utility.nosignalbeep.ACTION_SET_TIMER"
         const val ACTION_CANCEL_TIMER = "com.utility.nosignalbeep.ACTION_CANCEL_TIMER"
         const val ACTION_TIMER_FIRED = "com.utility.nosignalbeep.ACTION_TIMER_FIRED"
-        const val EXTRA_REPEAT_INTERVAL_MS = "extra_repeat_interval_ms"
         const val EXTRA_TIMER_MINUTES = "extra_timer_minutes"
-        const val DEFAULT_REPEAT_INTERVAL_MS = 10L * 60L * 1000L
         const val DEFAULT_TIME_INTERVAL_MINUTES = 30
 
         const val PREFS_NAME = "no_signal_beep_prefs"
         const val PREF_SIGNAL_ENABLED = "pref_signal_enabled"
-        const val PREF_REPEAT_INTERVAL_MS = "pref_repeat_interval_ms"
         const val PREF_TIME_ENABLED = "pref_time_enabled"
         const val PREF_TIME_INTERVAL_MINUTES = "pref_time_interval_minutes"
         const val PREF_TIMER_MINUTES = "pref_timer_minutes"
         const val PREF_TIMER_END_EPOCH_MS = "pref_timer_end_epoch_ms"
 
-        private const val ALARM_THRESHOLD_MS = 60_000L
-        private const val RETRY_REQUEST_CODE = 2002
         private const val TIME_REQUEST_CODE = 2003
         private const val TIMER_REQUEST_CODE = 2004
         private const val CHANNEL_ID = "signal_monitor_channel"
