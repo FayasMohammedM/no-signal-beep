@@ -221,17 +221,6 @@ class SignalMonitorService : Service() {
         publishSnapshot()
     }
 
-    private fun triggerRetryBeep() {
-        val airplaneMode = isAirplaneModeOn()
-        val silentOrDnd = isSilentOrDndOn()
-        if (!isInCall() &&
-            SignalStateEvaluator.isNoSignal(currentServiceState, currentSignalLevel, airplaneMode, silentOrDnd)
-        ) {
-            beepPlayer.playBeep()
-            rescheduleBeepIfNeeded()
-        }
-    }
-
     private fun isAirplaneModeOn(): Boolean {
         return Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != 0
     }
