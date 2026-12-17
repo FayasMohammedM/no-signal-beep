@@ -432,24 +432,6 @@ class SignalMonitorService : Service() {
         return if (parts.isEmpty()) "Idle" else parts.joinToString(" • ")
     }
 
-    private fun rescheduleBeepIfNeeded() {
-        cancelScheduledBeeps()
-        if (!wasNoSignal || repeatIntervalMs <= 0L || isAirplaneModeOn() || isSilentOrDndOn()) {
-            return
-        }
-        if (repeatIntervalMs >= ALARM_THRESHOLD_MS) {
-            val triggerAt = SystemClock.elapsedRealtime() + repeatIntervalMs
-            scheduleAlarm(triggerAt, retryPendingIntent())
-        } else {
-            mainHandler.postDelayed(repeatBeepRunnable, repeatIntervalMs)
-        }
-    }
-
-    private fun cancelScheduledBeeps() {
-        mainHandler.removeCallbacks(repeatBeepRunnable)
-        alarmManager.cancel(retryPendingIntent())
-    }
-
     private fun scheduleNextTimeAnnouncement() {
         cancelTimeAnnouncement()
         val delayMs = TimeAnnouncerHelper.nextAnnouncementDelayMs(
@@ -525,18 +507,6 @@ class SignalMonitorService : Service() {
         return PendingIntent.getService(
             this,
             TIMER_REQUEST_CODE,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    private fun retryPendingIntent(): PendingIntent {
-        val intent = Intent(this, SignalMonitorService::class.java).apply {
-            action = ACTION_RETRY_BEEP
-        }
-        return PendingIntent.getService(
-            this,
-            RETRY_REQUEST_CODE,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
