@@ -10,23 +10,15 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="20dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/app_name"
-            android:textColor="#1A1C1E"
-            android:textSize="24sp"
+            android:textColor="#111111"
+            android:textSize="28sp"
             android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="Signal alert, Tamil time &amp; voice timer"
-            android:textColor="#5F6368"
-            android:textSize="13sp" />
 
         <!-- Status Banner -->
         <com.google.android.material.card.MaterialCardView
@@ -34,7 +26,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            app:cardCornerRadius="16dp"
+            app:cardCornerRadius="18dp"
             app:cardElevation="0dp"
             app:strokeWidth="0dp">
 
@@ -42,80 +34,75 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="18dp">
+                android:padding="22dp">
 
                 <TextView
                     android:id="@+id/tvStatusTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Monitor Stopped"
-                    android:textSize="18sp"
+                    android:textSize="22sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tvStatus"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="6dp"
                     android:text="Idle"
-                    android:textSize="14sp" />
+                    android:textSize="17sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Card 1: No-Signal Beep -->
+        <!-- Card 1: Signal Alert -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="18dp"
             app:cardBackgroundColor="#FFFFFF"
-            app:cardCornerRadius="16dp"
+            app:cardCornerRadius="18dp"
             app:cardElevation="0dp"
-            app:strokeColor="#E0E3E7"
-            app:strokeWidth="1dp">
+            app:strokeColor="#D0D5DD"
+            app:strokeWidth="1.5dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="20dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="Signal Alert"
-                    android:textColor="#1A1C1E"
-                    android:textSize="16sp"
+                    android:textColor="#111111"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="Alerts once in voice when unreachable (paused in Airplane, Silent, DND &amp; calls)"
-                    android:textColor="#5F6368"
-                    android:textSize="12sp" />
+                    android:layout_marginTop="4dp"
+                    android:text="Says &quot;Signal lost&quot; when phone is unreachable"
+                    android:textColor="#424242"
+                    android:textSize="15sp" />
 
-                <LinearLayout
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnToggleMonitor"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:orientation="horizontal">
+                    android:layout_height="60dp"
+                    android:layout_marginTop="14dp"
+                    android:text="Start Monitoring"
+                    android:textSize="18sp" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnToggleMonitor"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_weight="1"
-                        android:text="Start Monitoring" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnTestBeep"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="48dp"
-                        android:layout_marginStart="8dp"
-                        android:text="Test" />
-                </LinearLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnTestBeep"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="10dp"
+                    android:text="Test Sound"
+                    android:textSize="16sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -123,33 +110,35 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="18dp"
             app:cardBackgroundColor="#FFFFFF"
-            app:cardCornerRadius="16dp"
+            app:cardCornerRadius="18dp"
             app:cardElevation="0dp"
-            app:strokeColor="#E0E3E7"
-            app:strokeWidth="1dp">
+            app:strokeColor="#D0D5DD"
+            app:strokeWidth="1.5dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="20dp">
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/switchTellTime"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Auto Tell Time (Tamil)"
-                    android:textColor="#1A1C1E"
-                    android:textSize="16sp"
+                    android:minHeight="48dp"
+                    android:text="Tell Time (Tamil)"
+                    android:textColor="#111111"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
 
                 <com.google.android.material.chip.ChipGroup
                     android:id="@+id/chipGroupTimeInterval"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="10dp"
+                    app:chipSpacingHorizontal="10dp"
                     app:selectionRequired="true"
                     app:singleLine="true"
                     app:singleSelection="true">
@@ -158,39 +147,44 @@
                         android:id="@+id/chipTime5m"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="5m" />
+                        android:layout_height="48dp"
+                        android:text="5 min"
+                        android:textSize="16sp" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipTime15m"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="15m" />
+                        android:layout_height="48dp"
+                        android:text="15 min"
+                        android:textSize="16sp" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipTime30m"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_height="48dp"
                         android:checked="true"
-                        android:text="30m" />
+                        android:text="30 min"
+                        android:textSize="16sp" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chipTime60m"
                         style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="1h" />
+                        android:layout_height="48dp"
+                        android:text="1 hr"
+                        android:textSize="16sp" />
                 </com.google.android.material.chip.ChipGroup>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnTestTellTime"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="match_parent"
-                    android:layout_height="44dp"
-                    android:layout_marginTop="10dp"
-                    android:text="Test Time Voice" />
+                    android:layout_height="52dp"
+                    android:layout_marginTop="12dp"
+                    android:text="Hear Time Now"
+                    android:textSize="16sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -198,63 +192,51 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="18dp"
             app:cardBackgroundColor="#FFFFFF"
-            app:cardCornerRadius="16dp"
+            app:cardCornerRadius="18dp"
             app:cardElevation="0dp"
-            app:strokeColor="#E0E3E7"
-            app:strokeWidth="1dp">
+            app:strokeColor="#D0D5DD"
+            app:strokeWidth="1.5dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="20dp">
 
-                <LinearLayout
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchContinuousVoice"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Voice Time &amp; Timer"
-                        android:textColor="#1A1C1E"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/switchContinuousVoice"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Auto"
-                        android:textSize="13sp" />
-                </LinearLayout>
+                    android:minHeight="48dp"
+                    android:text="Voice Listen (Auto)"
+                    android:textColor="#111111"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnVoiceTellTime"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="8dp"
-                    android:text="Tap &amp; Speak" />
+                    android:layout_height="60dp"
+                    android:layout_marginTop="12dp"
+                    android:text="Tap &amp; Speak"
+                    android:textSize="18sp" />
 
                 <TextView
                     android:id="@+id/tvVoiceStatus"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="10dp"
                     android:text="Voice listen off"
-                    android:textColor="#5F6368"
-                    android:textSize="13sp" />
+                    android:textColor="#424242"
+                    android:textSize="16sp" />
 
                 <LinearLayout
                     android:id="@+id/layoutTimerRow"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="12dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:visibility="gone">
@@ -265,34 +247,36 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:textColor="#1B5E20"
-                        android:textSize="14sp"
+                        android:textSize="17sp"
                         android:textStyle="bold" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnCancelTimer"
-                        style="@style/Widget.Material3.Button.TextButton"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Cancel" />
+                        android:layout_height="48dp"
+                        android:text="Cancel"
+                        android:textSize="16sp" />
                 </LinearLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="10dp"
                     android:text="Say &quot;Time&quot; / &quot;நேரம்&quot; or &quot;5 minutes&quot; / &quot;5 நிமிடம்&quot;"
-                    android:textColor="#78909C"
-                    android:textSize="12sp" />
+                    android:textColor="#424242"
+                    android:textSize="15sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBatteryOptimization"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Allow Unrestricted Battery (Recommended)"
+            android:layout_height="52dp"
+            android:layout_marginTop="14dp"
+            android:text="Allow Unrestricted Battery"
+            android:textSize="16sp"
             android:visibility="gone" />
 
     </LinearLayout>
